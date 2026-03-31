@@ -1,1 +1,242 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>簿記2級 進捗トラッカー</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:system-ui,sans-serif;background:#f9f9f7;color:#1a1a18;padding:16px;max-width:700px;margin:0 auto;}
+.wrap{padding:0.5rem 0;}
+.tabs{display:flex;gap:6px;margin-bottom:16px;border-bottom:0.5px solid #ddd;padding-bottom:0;}
+.tab{font-size:13px;padding:6px 14px;border-radius:8px 8px 0 0;cursor:pointer;color:#666;border:0.5px solid transparent;background:transparent;border-bottom:none;margin-bottom:-0.5px;}
+.tab.active{color:#1a1a18;font-weight:500;border-color:#ddd;background:#fff;border-bottom:0.5px solid #fff;}
+.panel{display:none;}.panel.active{display:block;}
+.metric-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px;}
+.metric{background:#f1efe8;border-radius:8px;padding:12px;text-align:center;}
+.metric-label{font-size:11px;color:#666;margin-bottom:4px;}
+.metric-val{font-size:22px;font-weight:500;color:#1a1a18;}
+.metric-sub{font-size:11px;color:#666;margin-top:2px;}
+.section-title{font-size:13px;font-weight:500;color:#1a1a18;margin-bottom:8px;}
+.progress-outer{background:#f1efe8;border-radius:99px;height:8px;margin-bottom:12px;}
+.progress-inner{height:8px;border-radius:99px;transition:width 0.3s;}
+.chapter-list{display:flex;flex-direction:column;gap:6px;margin-bottom:16px;}
+.chapter-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border:0.5px solid #ddd;border-radius:8px;background:#fff;cursor:pointer;transition:background 0.15s;}
+.chapter-row:hover{background:#f5f5f3;}
+.chapter-row.done{background:#f5f5f3;}
+.ch-check{width:18px;height:18px;border-radius:4px;border:1.5px solid #bbb;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all 0.15s;}
+.ch-check.checked{background:#7F77DD;border-color:#7F77DD;}
+.ch-check.checked::after{content:'';display:block;width:5px;height:9px;border:2px solid #fff;border-top:none;border-left:none;transform:rotate(45deg) translate(-1px,-1px);}
+.ch-name{font-size:13px;color:#1a1a18;flex:1;}
+.ch-phase{font-size:10px;padding:2px 7px;border-radius:99px;font-weight:500;}
+.log-row{display:grid;grid-template-columns:100px 1fr 80px 80px;gap:8px;align-items:center;padding:6px 0;border-bottom:0.5px solid #eee;}
+.log-head{font-size:11px;color:#666;font-weight:500;}
+.log-date{font-size:13px;color:#666;}
+.log-note{font-size:13px;color:#1a1a18;}
+.log-mins{font-size:13px;color:#1a1a18;text-align:right;}
+input[type=text],input[type=number]{border:0.5px solid #bbb;border-radius:8px;padding:6px 10px;font-size:13px;background:#fff;color:#1a1a18;width:100%;}
+input[type=text]:focus,input[type=number]:focus{outline:none;border-color:#7F77DD;}
+button.add-btn{background:#7F77DD;color:#fff;border:none;border-radius:8px;padding:7px 16px;font-size:13px;cursor:pointer;font-weight:500;}
+button.add-btn:hover{background:#534AB7;}
+.graph-bar-wrap{display:flex;flex-direction:column;gap:4px;}
+.bar-row{display:flex;align-items:center;gap:8px;}
+.bar-label{font-size:11px;color:#666;width:56px;text-align:right;flex-shrink:0;}
+.bar-track{flex:1;background:#f1efe8;border-radius:99px;height:14px;overflow:hidden;}
+.bar-fill{height:14px;border-radius:99px;transition:width 0.4s;}
+.bar-val{font-size:11px;color:#666;width:36px;}
+.stamp-grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;}
+.stamp{width:32px;height:32px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:500;cursor:pointer;border:0.5px solid #ddd;color:#aaa;background:#f5f5f3;}
+.stamp.done{background:#EEEDFE;border-color:#AFA9EC;color:#3C3489;}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('home')">ホーム</button>
+  <button class="tab" onclick="switchTab('chapters')">章の進捗</button>
+  <button class="tab" onclick="switchTab('log')">勉強記録</button>
+  <button class="tab" onclick="switchTab('graph')">グラフ</button>
+</div>
+
+<div class="panel active" id="panel-home">
+  <div class="metric-row">
+    <div class="metric"><div class="metric-label">累計勉強時間</div><div class="metric-val" id="m-total">0h</div><div class="metric-sub">目標 250h</div></div>
+    <div class="metric"><div class="metric-label">勉強した日数</div><div class="metric-val" id="m-days">0日</div><div class="metric-sub">記録日数</div></div>
+    <div class="metric"><div class="metric-label">章の完了</div><div class="metric-val" id="m-chaps">0/20</div><div class="metric-sub">全フェーズ合計</div></div>
+  </div>
+  <div class="section-title" style="margin-bottom:6px;">全体の進捗</div>
+  <div class="progress-outer" style="margin-bottom:4px;"><div class="progress-inner" id="prog-total" style="width:0%;background:#7F77DD;"></div></div>
+  <div style="font-size:11px;color:#666;margin-bottom:16px;" id="prog-pct">0% 完了</div>
+  <div class="section-title" style="margin-bottom:8px;">今月の勉強スタンプ</div>
+  <div class="stamp-grid" id="stamp-grid"></div>
+  <div style="font-size:11px;color:#666;margin-top:6px;">タップして今日の勉強を記録</div>
+</div>
+
+<div class="panel" id="panel-chapters">
+  <div class="section-title" style="margin-bottom:10px;">章・テキストの完了チェック</div>
+  <div class="chapter-list" id="chapter-list"></div>
+</div>
+
+<div class="panel" id="panel-log">
+  <div class="section-title" style="margin-bottom:10px;">勉強記録を追加</div>
+  <div style="display:grid;grid-template-columns:1fr 60px;gap:8px;margin-bottom:8px;">
+    <input type="text" id="log-note" placeholder="今日やったこと（例：商業簿記テキスト3章）">
+    <input type="number" id="log-mins" placeholder="分" min="1" max="300">
+  </div>
+  <button class="add-btn" onclick="addLog()">記録する</button>
+  <div style="margin-top:16px;">
+    <div class="log-row">
+      <div class="log-head">日付</div><div class="log-head">内容</div><div class="log-head" style="text-align:right;">時間</div><div class="log-head" style="text-align:right;">累計</div>
+    </div>
+    <div id="log-list"></div>
+    <div id="log-empty" style="font-size:13px;color:#666;padding:12px 0;">まだ記録がありません</div>
+  </div>
+</div>
+
+<div class="panel" id="panel-graph">
+  <div class="section-title" style="margin-bottom:10px;">フェーズ別 勉強時間</div>
+  <div class="graph-bar-wrap" id="phase-graph"></div>
+  <div style="margin-top:20px;" class="section-title">月別 勉強時間（分）</div>
+  <div class="graph-bar-wrap" id="month-graph" style="margin-top:8px;"></div>
+</div>
+</div>
+
+<script>
+const CHAPTERS=[
+  {id:'c1',name:'商業簿記①　仕訳・帳簿・決算（1〜5章）',phase:'purple'},
+  {id:'c2',name:'商業簿記②　連結・特殊仕訳帳（6〜10章）',phase:'purple'},
+  {id:'c3',name:'商業簿記　問題集 1周目',phase:'purple'},
+  {id:'c4',name:'商業簿記　問題集 2周目',phase:'purple'},
+  {id:'c5',name:'商業簿記　苦手分野まとめ',phase:'purple'},
+  {id:'c6',name:'工業簿記①　費目別・個別原価計算（1〜5章）',phase:'teal'},
+  {id:'c7',name:'工業簿記②　総合・標準原価計算（6〜10章）',phase:'teal'},
+  {id:'c8',name:'工業簿記　問題集 1周目',phase:'teal'},
+  {id:'c9',name:'工業簿記　問題集 2周目',phase:'teal'},
+  {id:'c10',name:'工業簿記　苦手分野まとめ',phase:'teal'},
+  {id:'c11',name:'総復習　商業・工業 問題集 2周目',phase:'amber'},
+  {id:'c12',name:'総復習　苦手分野 集中演習',phase:'amber'},
+  {id:'c13',name:'総復習　時間計測練習',phase:'amber'},
+  {id:'c14',name:'過去問　1回目',phase:'amber'},
+  {id:'c15',name:'過去問　2回目',phase:'amber'},
+  {id:'c16',name:'過去問　3回目',phase:'amber'},
+  {id:'c17',name:'模擬試験　1回目',phase:'coral'},
+  {id:'c18',name:'模擬試験　2回目',phase:'coral'},
+  {id:'c19',name:'模擬試験　3回目',phase:'coral'},
+  {id:'c20',name:'CBT受験',phase:'coral'},
+];
+const PHASE_COLORS={
+  purple:{bg:'#EEEDFE',text:'#3C3489',fill:'#7F77DD',label:'商業簿記'},
+  teal:{bg:'#E1F5EE',text:'#085041',fill:'#1D9E75',label:'工業簿記'},
+  amber:{bg:'#FAEEDA',text:'#633806',fill:'#EF9F27',label:'総復習'},
+  coral:{bg:'#FAECE7',text:'#712B13',fill:'#D85A30',label:'直前・受験'},
+};
+let state={chapters:{},logs:[],stamps:{}};
+function save(){try{localStorage.setItem('boki2',JSON.stringify(state));}catch(e){}}
+function load(){try{const d=localStorage.getItem('boki2');if(d)state=JSON.parse(d);}catch(e){}}
+load();
+function switchTab(t){
+  document.querySelectorAll('.tab').forEach((el,i)=>{el.classList.toggle('active',['home','chapters','log','graph'][i]===t);});
+  document.querySelectorAll('.panel').forEach(el=>el.classList.remove('active'));
+  document.getElementById('panel-'+t).classList.add('active');
+  if(t==='home')renderHome();
+  if(t==='chapters')renderChapters();
+  if(t==='log')renderLog();
+  if(t==='graph')renderGraph();
+}
+function totalMins(){return state.logs.reduce((a,l)=>a+l.mins,0);}
+function doneChaps(){return CHAPTERS.filter(c=>state.chapters[c.id]).length;}
+function renderHome(){
+  const mins=totalMins();
+  document.getElementById('m-total').textContent=(mins/60).toFixed(1)+'h';
+  document.getElementById('m-days').textContent=state.logs.length+'日';
+  document.getElementById('m-chaps').textContent=doneChaps()+'/'+CHAPTERS.length;
+  const pct=Math.min(100,Math.round(mins/250/60*100));
+  document.getElementById('prog-total').style.width=pct+'%';
+  document.getElementById('prog-pct').textContent=pct+'% 完了';
+  const now=new Date();
+  const y=now.getFullYear(),m=now.getMonth();
+  const days=new Date(y,m+1,0).getDate();
+  const grid=document.getElementById('stamp-grid');
+  grid.innerHTML='';
+  for(let d=1;d<=days;d++){
+    const key=y+'-'+(m+1)+'-'+d;
+    const el=document.createElement('div');
+    el.className='stamp'+(state.stamps[key]?' done':'');
+    el.textContent=d;
+    el.onclick=()=>{state.stamps[key]=!state.stamps[key];save();renderHome();};
+    grid.appendChild(el);
+  }
+}
+function renderChapters(){
+  const list=document.getElementById('chapter-list');
+  list.innerHTML='';
+  CHAPTERS.forEach(c=>{
+    const done=!!state.chapters[c.id];
+    const col=PHASE_COLORS[c.phase];
+    const row=document.createElement('div');
+    row.className='chapter-row'+(done?' done':'');
+    row.innerHTML=`<div class="ch-check${done?' checked':''}"></div><div class="ch-name" style="${done?'text-decoration:line-through;color:#999;':''}">${c.name}</div><div class="ch-phase" style="background:${col.bg};color:${col.text};">${col.label}</div>`;
+    row.onclick=()=>{state.chapters[c.id]=!done;save();renderChapters();renderHome();};
+    list.appendChild(row);
+  });
+}
+function addLog(){
+  const note=document.getElementById('log-note').value.trim();
+  const mins=parseInt(document.getElementById('log-mins').value);
+  if(!note||!mins||mins<1)return;
+  const now=new Date();
+  const dateStr=now.getFullYear()+'/'+(now.getMonth()+1)+'/'+now.getDate();
+  state.logs.unshift({date:dateStr,note,mins});
+  document.getElementById('log-note').value='';
+  document.getElementById('log-mins').value='';
+  save();renderLog();renderHome();
+}
+function renderLog(){
+  const list=document.getElementById('log-list');
+  const empty=document.getElementById('log-empty');
+  list.innerHTML='';
+  if(state.logs.length===0){empty.style.display='block';return;}
+  empty.style.display='none';
+  let cum=0;
+  [...state.logs].reverse().forEach(l=>cum+=l.mins);
+  let running=cum;
+  [...state.logs].reverse().reverse().forEach(l=>{
+    const row=document.createElement('div');
+    row.className='log-row';
+    row.innerHTML=`<div class="log-date">${l.date}</div><div class="log-note">${l.note}</div><div class="log-mins">${l.mins}分</div><div class="log-mins">${Math.round(running/60*10)/10}h</div>`;
+    running-=l.mins;
+    list.appendChild(row);
+  });
+}
+function renderGraph(){
+  const phaseG=document.getElementById('phase-graph');
+  phaseG.innerHTML='';
+  const phaseMins={purple:0,teal:0,amber:0,coral:0};
+  const total=totalMins();
+  Object.entries(PHASE_COLORS).forEach(([k,v])=>{
+    const m=phaseMins[k];
+    const barW=total>0?Math.round(m/total*100):0;
+    phaseG.innerHTML+=`<div class="bar-row"><div class="bar-label" style="font-size:10px;">${v.label}</div><div class="bar-track"><div class="bar-fill" style="width:${barW}%;background:${v.fill};"></div></div><div class="bar-val">${Math.round(m/60*10)/10}h</div></div>`;
+  });
+  const monthG=document.getElementById('month-graph');
+  monthG.innerHTML='';
+  const monthMap={};
+  state.logs.forEach(l=>{
+    const parts=l.date.split('/');
+    const key=parts[0]+'/'+(parts[1].length<2?'0'+parts[1]:parts[1]);
+    monthMap[key]=(monthMap[key]||0)+l.mins;
+  });
+  const keys=Object.keys(monthMap).sort();
+  const maxM=Math.max(...Object.values(monthMap),1);
+  keys.forEach(k=>{
+    const m=monthMap[k];
+    const barW=Math.round(m/maxM*100);
+    monthG.innerHTML+=`<div class="bar-row"><div class="bar-label">${k.slice(5)}月</div><div class="bar-track"><div class="bar-fill" style="width:${barW}%;background:#7F77DD;"></div></div><div class="bar-val">${m}分</div></div>`;
+  });
+  if(keys.length===0)monthG.innerHTML='<div style="font-size:13px;color:#666;">記録を追加するとグラフが表示されます</div>';
+}
+renderHome();
+</script>
+</body>
+</html>
 
